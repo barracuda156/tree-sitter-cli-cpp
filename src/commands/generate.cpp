@@ -20,6 +20,11 @@ int Generate::execute() {
     fs::path grammar_dir = grammar_file.parent_path();
     fs::path src_dir = output.value_or(grammar_dir / "src");
 
+    // Use Node.js for parser generation
+    if (log) {
+        util::Logger::info("Using Node.js for parser generation");
+    }
+
     std::string node_exe = js_runtime.value_or(util::get_node_executable());
 
     std::vector<std::string> args = {

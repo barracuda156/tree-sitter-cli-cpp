@@ -17,6 +17,7 @@ struct HighlightRange {
 
 static const std::map<std::string, std::string> ANSI_COLORS = {
     {"keyword", "\033[35m"},           // Magenta
+    {"keyword.directive", "\033[95m"}, // Bright magenta
     {"function", "\033[34m"},          // Blue
     {"function.call", "\033[34m"},     // Blue
     {"method", "\033[34m"},            // Blue
@@ -30,20 +31,52 @@ static const std::map<std::string, std::string> ANSI_COLORS = {
     {"comment", "\033[90m"},           // Gray
     {"operator", "\033[37m"},          // White
     {"variable", "\033[37m"},          // White
-    {"variable.builtin", "\033[35m"},  // Magenta
+    {"variable.builtin", "\033[96m"},  // Bright cyan
     {"property", "\033[36m"},          // Cyan
     {"parameter", "\033[37m"},         // White
+    {"punctuation", "\033[37m"},       // White
+    {"punctuation.delimiter", "\033[37m"}, // White
+    {"punctuation.bracket", "\033[37m"}, // White
 };
 
 static const char* ANSI_RESET = "\033[0m";
+static const char* ANSI_BOLD = "\033[1m";
+static const char* ANSI_ITALIC = "\033[3m";
+static const char* ANSI_UNDERLINE = "\033[4m";
 
-static std::string get_ansi_color(const std::string& capture) {
+static std::string get_ansi_color(const std::string& capture, const util::Config& config) {
+    // First check user config theme
+    auto theme_it = config.theme.find(capture);
+    if (theme_it != config.theme.end()) {
+        const auto& style = theme_it->second;
+        std::string result = style.color;
+        if (style.bold) result += ANSI_BOLD;
+        if (style.italic) result += ANSI_ITALIC;
+        if (style.underline) result += ANSI_UNDERLINE;
+        return result;
+    }
+
+    // Try base capture name (e.g., "keyword" from "keyword.directive")
+    size_t dot_pos = capture.find('.');
+    if (dot_pos != std::string::npos) {
+        std::string base = capture.substr(0, dot_pos);
+        theme_it = config.theme.find(base);
+        if (theme_it != config.theme.end()) {
+            const auto& style = theme_it->second;
+            std::string result = style.color;
+            if (style.bold) result += ANSI_BOLD;
+            if (style.italic) result += ANSI_ITALIC;
+            if (style.underline) result += ANSI_UNDERLINE;
+            return result;
+        }
+    }
+
+    // Fall back to built-in colors
     auto it = ANSI_COLORS.find(capture);
     if (it != ANSI_COLORS.end()) {
         return it->second;
     }
 
-    size_t dot_pos = capture.find('.');
     if (dot_pos != std::string::npos) {
         std::string base = capture.substr(0, dot_pos);
         it = ANSI_COLORS.find(base);
@@ -55,7 +88,7 @@ static std::string get_ansi_color(const std::string& capture) {
     return "";
 }
 
-static std::string highlight_ansi(const std::string& source, const std::vector<HighlightRange>& highlights) {
+static std::string highlight_ansi(const std::string& source, const std::vector<HighlightRange>& highlights, const util::Config& config) {
     std::string result;
     size_t pos = 0;
 
@@ -73,7 +106,7 @@ static std::string highlight_ansi(const std::string& source, const std::vector<H
             result += source.substr(pos, actual_start - pos);
         }
 
-        std::string color = get_ansi_color(hl.capture_name);
+        std::string color = get_ansi_color(hl.capture_name, config);
         if (!color.empty()) {
             result += color;
         }
@@ -249,7 +282,7 @@ int Highlight::execute() {
         if (html) {
             std::cout << highlight_html(content, highlights) << std::endl;
         } else {
-            std::cout << highlight_ansi(content, highlights) << std::endl;
+            std::cout << highlight_ansi(content, highlights, config) << std::endl;
         }
 
         ts_query_cursor_delete(cursor);

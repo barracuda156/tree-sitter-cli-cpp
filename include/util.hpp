@@ -2,6 +2,7 @@
 
 #include <string>
 #include <vector>
+#include <map>
 #include <filesystem>
 #include <optional>
 #include <tree_sitter/api.h>
@@ -24,8 +25,16 @@ private:
     static Level current_level;
 };
 
+struct HighlightStyle {
+    std::string color;
+    bool bold = false;
+    bool italic = false;
+    bool underline = false;
+};
+
 struct Config {
     fs::path config_dir;
+    std::map<std::string, HighlightStyle> theme;
 
     static Config load();
     std::vector<fs::path> get_parser_directories() const;
@@ -77,3 +86,5 @@ std::string get_node_executable();
 std::vector<std::string> split_string(const std::string& str, char delim);
 
 }
+
+
